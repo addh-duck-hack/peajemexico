@@ -4,6 +4,10 @@ const JWT_ALGORITHM = "HS256";
 const ACCESS_TOKEN_TYPE = "access";
 const EMAIL_VERIFICATION_TOKEN_TYPE = "email_verification";
 const RESET_PASSWORD_TOKEN_TYPE = "reset_password";
+const EMAIL_PREFERENCES_TOKEN_TYPE = "email_preferences";
+// El link de baja viaja en el footer de los correos y debe seguir funcionando mucho
+// después de enviado, por eso tiene su propia expiración (opcional) más larga.
+const DEFAULT_EMAIL_PREFERENCES_EXPIRES_IN = "365d";
 
 const readJwtConfig = () => {
   const requiredVars = [
@@ -30,6 +34,8 @@ const readJwtConfig = () => {
     audience: String(process.env.JWT_AUDIENCE).trim(),
     accessExpiresIn: String(process.env.JWT_ACCESS_EXPIRES_IN).trim(),
     emailVerifyExpiresIn: String(process.env.JWT_EMAIL_VERIFY_EXPIRES_IN).trim(),
+    emailPreferencesExpiresIn:
+      String(process.env.JWT_EMAIL_PREFERENCES_EXPIRES_IN || "").trim() || DEFAULT_EMAIL_PREFERENCES_EXPIRES_IN,
   };
 };
 
@@ -88,6 +94,23 @@ const signResetPasswordToken = ({ id }) => {
   );
 };
 
+const signEmailPreferencesToken = ({ id }) => {
+  const config = readJwtConfig();
+  const subject = String(id);
+
+  return jwt.sign(
+    { id: subject, tokenType: EMAIL_PREFERENCES_TOKEN_TYPE },
+    config.secret,
+    {
+      algorithm: JWT_ALGORITHM,
+      issuer: config.issuer,
+      audience: config.audience,
+      subject,
+      expiresIn: config.emailPreferencesExpiresIn,
+    }
+  );
+};
+
 const verifyAccessToken = (token) => {
   const config = readJwtConfig();
   const decoded = jwt.verify(token, config.secret, {
@@ -139,12 +162,31 @@ const verifyResetPasswordToken = (token) => {
   return decoded;
 };
 
+const verifyEmailPreferencesToken = (token) => {
+  const config = readJwtConfig();
+  const decoded = jwt.verify(token, config.secret, {
+    algorithms: [JWT_ALGORITHM],
+    issuer: config.issuer,
+    audience: config.audience,
+  });
+
+  if (decoded.tokenType !== EMAIL_PREFERENCES_TOKEN_TYPE) {
+    const error = new Error("Tipo de token inválido para preferencias de correo.");
+    error.code = "JWT_INVALID_TOKEN_TYPE";
+    throw error;
+  }
+
+  return decoded;
+};
+
 module.exports = {
   signAccessToken,
   signEmailVerificationToken,
   signResetPasswordToken,
+  signEmailPreferencesToken,
   verifyAccessToken,
   verifyEmailVerificationToken,
   verifyResetPasswordToken,
+  verifyEmailPreferencesToken,
   validateJwtEnvConfig,
 };

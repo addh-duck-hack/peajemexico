@@ -12,17 +12,20 @@ const {
 const {
   registerRateLimiter,
   loginRateLimiter,
+  emailPreferencesRateLimiter,
 } = require("../middleware/rateLimitMiddleware");
 const { createSingleImageUploadMiddlewares } = require("../middleware/imageUploadMiddleware");
 const { sendError } = require("../utils/httpResponses");
-const { buildVerifyAccountEmail, buildResetPasswordEmail, getLogoAttachment } = require("../utils/emailTemplates");
+const { buildVerifyAccountEmail, buildResetPasswordEmail, buildWelcomeEmail, getLogoAttachment } = require("../utils/emailTemplates");
 const nodemailer = require('nodemailer');
 const {
   signAccessToken,
   signEmailVerificationToken,
   signResetPasswordToken,
+  signEmailPreferencesToken,
   verifyEmailVerificationToken,
   verifyResetPasswordToken,
+  verifyEmailPreferencesToken,
 } = require("../utils/jwt");
 
 const sanitizeUser = (userDoc) => {
@@ -40,6 +43,67 @@ const {
   filePrefix: "profileImage",
   maxFileSizeMB: 5,
 });
+
+// Correo de bienvenida: se manda una sola vez, justo después de que el usuario verifica
+// su correo. Incluye en el footer (y en el header List-Unsubscribe) el link de baja, que
+// lleva a la página /baja del frontend con un token `email_preferences`.
+const sendWelcomeEmail = async (user) => {
+  if (user.emailOptOut) return;
+
+  const frontendBase = process.env.FRONTEND_URL;
+  const token = signEmailPreferencesToken({ id: user._id });
+  const unsubscribeUrl = `${frontendBase}/baja?token=${token}`;
+  const calculatorUrl = `${frontendBase}/calcular-mi-ruta`;
+
+  const transporter = nodemailer.createTransport({
+    host: process.env.EMAIL_CODES_HOST,
+    port: parseInt(process.env.EMAIL_CODES_PORT || '587', 10),
+    secure: false,
+    auth: {
+      user: process.env.EMAIL_CODES_USER,
+      pass: process.env.EMAIL_CODES_PASS,
+    },
+  });
+
+  const { subject, html, text } = buildWelcomeEmail({ name: user.name, calculatorUrl, unsubscribeUrl });
+  const logoAttachment = await getLogoAttachment();
+
+  await transporter.sendMail({
+    from: process.env.EMAIL_CODES_USER,
+    to: user.email,
+    subject,
+    text,
+    html,
+    attachments: [logoAttachment],
+    headers: { "List-Unsubscribe": `<${unsubscribeUrl}>` },
+  });
+};
+
+// Resuelve el usuario dueño de un token `email_preferences` (link de baja). Responde el
+// error correspondiente y devuelve null si el token o el usuario no son válidos.
+const resolveEmailPreferencesUser = async (req, res) => {
+  const token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
+  if (!token) {
+    sendError(res, 400, "EMAIL_PREFERENCES_TOKEN_REQUIRED", "Token de baja requerido");
+    return null;
+  }
+
+  let decoded;
+  try {
+    decoded = verifyEmailPreferencesToken(token);
+  } catch (err) {
+    sendError(res, 400, "EMAIL_PREFERENCES_TOKEN_INVALID_OR_EXPIRED", "El enlace es inválido o ya expiró");
+    return null;
+  }
+
+  const user = await User.findById(decoded.id);
+  if (!user) {
+    sendError(res, 404, "USER_NOT_FOUND", "No encontramos una cuenta asociada a este enlace. Es posible que ya haya sido eliminada.");
+    return null;
+  }
+
+  return user;
+};
 
 // Ruta para registrar un nuevo usuario
 router.post("/register", registerRateLimiter, validateRegisterPayload, async (req, res) => {
@@ -130,10 +194,54 @@ router.get('/verify', async (req, res) => {
     user.isVerified = true;
     await user.save();
 
+    // Enviar correo de bienvenida (no bloquear el flujo si falla el envío)
+    sendWelcomeEmail(user).catch(err => {
+      console.error('Error enviando correo de bienvenida:', err);
+    });
+
     res.status(200).json({ message: 'Usuario verificado correctamente, ya puedes iniciar sesión' });
   } catch (err) {
     console.error('Error verificando token:', err);
     return sendError(res, 400, "VERIFICATION_TOKEN_INVALID_OR_EXPIRED", "Token inválido o expirado");
+  }
+});
+
+// Baja de correos: el usuario conserva su cuenta pero ya no recibe correos informativos.
+// Se autentica con el token del link de baja, no requiere sesión.
+router.post('/email-preferences/unsubscribe', emailPreferencesRateLimiter, async (req, res) => {
+  try {
+    const user = await resolveEmailPreferencesUser(req, res);
+    if (!user) return;
+
+    if (!user.emailOptOut) {
+      user.emailOptOut = true;
+      await user.save();
+    }
+
+    res.status(200).json({ message: 'Listo, ya no te enviaremos más correos. Tu cuenta sigue activa.' });
+  } catch (error) {
+    console.error('Error en baja de correos:', error);
+    return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Error al procesar la solicitud");
+  }
+});
+
+// Eliminación de cuenta desde el link de baja: borra al usuario (y su correo) por completo.
+router.post('/email-preferences/delete-account', emailPreferencesRateLimiter, async (req, res) => {
+  try {
+    const user = await resolveEmailPreferencesUser(req, res);
+    if (!user) return;
+
+    // Las cuentas administrativas no se eliminan desde un link de correo
+    if (user.role !== ROLES.CUSTOMER) {
+      return sendError(res, 403, "FORBIDDEN_DELETE_USER", "Esta cuenta no puede eliminarse desde este enlace.");
+    }
+
+    await User.findByIdAndDelete(user._id);
+
+    res.status(200).json({ message: 'Tu cuenta y tu correo fueron eliminados. Ya no recibirás más correos.' });
+  } catch (error) {
+    console.error('Error eliminando cuenta desde link de baja:', error);
+    return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Error al procesar la solicitud");
   }
 });
 

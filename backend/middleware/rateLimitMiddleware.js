@@ -70,10 +70,18 @@ const tollCalculatorRateLimiter = createRateLimiter({
   message: "Demasiadas consultas de rutas/casetas. Intenta nuevamente más tarde.",
 });
 
+const emailPreferencesRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  code: "RATE_LIMIT_EMAIL_PREFERENCES_EXCEEDED",
+  message: "Demasiados intentos. Intenta nuevamente más tarde.",
+});
+
 module.exports = {
   createRateLimiter,
   registerRateLimiter,
   loginRateLimiter,
   contactEmailRateLimiter,
   tollCalculatorRateLimiter,
+  emailPreferencesRateLimiter,
 };

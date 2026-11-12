@@ -261,6 +261,91 @@ paths:
         "404":
           $ref: "#/components/responses/UserNotFound"
 
+  /api/ds/users/email-preferences/unsubscribe:
+    post:
+      tags: [Auth]
+      summary: Darse de baja de los correos informativos (conserva la cuenta)
+      x-status: live
+      description: >
+        Se autoriza con el token `email_preferences` del link de baja
+        (`${FRONTEND_URL}/baja?token=...`) que va en el footer del correo de
+        bienvenida; no requiere sesión. Marca `emailOptOut: true` en el
+        usuario. Es idempotente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          description: Baja aplicada (o ya estaba aplicada)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          description: Token faltante, inválido o expirado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/ds/users/email-preferences/delete-account:
+    post:
+      tags: [Auth]
+      summary: Eliminar la cuenta desde el link de baja
+      x-status: live
+      description: >
+        Se autoriza con el mismo token `email_preferences` del link de baja.
+        Elimina al usuario por completo (irreversible). Solo aplica a cuentas
+        `customer`; las administrativas responden 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          description: Cuenta eliminada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          description: Token faltante, inválido o expirado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: La cuenta no es `customer`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
   /api/ds/users/forgot-password:
     post:
       tags: [Auth]

@@ -5,6 +5,7 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'login', renderMode: RenderMode.Client },
   { path: 'users/verify', renderMode: RenderMode.Client },
   { path: 'reset-password', renderMode: RenderMode.Client },
+  { path: 'baja', renderMode: RenderMode.Client },
   // Panel de administración: requiere sesión de super_admin, sin valor de SEO.
   { path: 'admin/**', renderMode: RenderMode.Client },
   // El contenido de /guias y /noticias vive en Mongo (ver backend/models/) y

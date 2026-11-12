@@ -31,6 +31,14 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // true cuando el usuario se dio de baja desde el link de sus correos: no se le
+  // envían correos informativos/promocionales (bienvenida, novedades). Los correos
+  // transaccionales que él mismo solicita (verificación, reset de contraseña) no
+  // dependen de esta bandera.
+  emailOptOut: {
+    type: Boolean,
+    default: false
+  },
   createdAt: {
     type: Date,
     default: Date.now

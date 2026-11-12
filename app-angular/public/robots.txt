@@ -3,6 +3,7 @@ Allow: /
 Disallow: /login
 Disallow: /reset-password
 Disallow: /users/verify
+Disallow: /baja
 Disallow: /admin
 
 Sitemap: https://peajesmx.com/sitemap.xml

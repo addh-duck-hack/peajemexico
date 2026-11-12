@@ -10,6 +10,7 @@ export interface User {
   email:        string;
   role:         string;
   isVerified:   boolean;
+  emailOptOut?: boolean;
   createdAt:    Date;
   __v:          number;
   profileImage: string;

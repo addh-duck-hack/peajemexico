@@ -72,6 +72,10 @@ export const routes: Routes = [
     loadComponent: () => import('./auth/reset-password/reset-password')
   },
   {
+    path: 'baja',
+    loadComponent: () => import('./auth/unsubscribe/unsubscribe')
+  },
+  {
     path: '**',
     redirectTo: ''
   }

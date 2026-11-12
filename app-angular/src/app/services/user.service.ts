@@ -93,4 +93,14 @@ export class UserService {
     };
     return this.http.post<UserResponse>(`${ this.env.urlbackend }/api/ds/users/reset-password`,bodyRequest);
   }
+
+  // Baja desde el link de los correos: conserva la cuenta, deja de recibir correos informativos
+  unsubscribeEmails(token: string): Observable<UserResponse>{
+    return this.http.post<UserResponse>(`${ this.env.urlbackend }/api/ds/users/email-preferences/unsubscribe`, { token });
+  }
+
+  // Baja desde el link de los correos: elimina la cuenta (y el correo) por completo
+  deleteAccountFromEmail(token: string): Observable<UserResponse>{
+    return this.http.post<UserResponse>(`${ this.env.urlbackend }/api/ds/users/email-preferences/delete-account`, { token });
+  }
 }

@@ -82,7 +82,9 @@ function renderButton({ url, label }) {
 
 // Layout base tipo "tarjeta" (header con logo, cuerpo, footer con datos de contacto),
 // hecho con tablas + estilos inline por compatibilidad con Gmail/Outlook.
-function renderLayout({ preheader = "", heading, bodyHtml, footerNote = "" }) {
+// `unsubscribeUrl` (opcional) agrega al footer el link para darse de baja; se usa en los
+// correos informativos (bienvenida, novedades), no en los transaccionales.
+function renderLayout({ preheader = "", heading, bodyHtml, footerNote = "", unsubscribeUrl = "" }) {
   const { colors, fontDisplay, fontBody, googleFontsUrl, companyName, siteUrl } = BRAND;
   const siteHost = siteUrl.replace(/^https?:\/\//, "");
 
@@ -140,6 +142,10 @@ function renderLayout({ preheader = "", heading, bodyHtml, footerNote = "" }) {
                 ${footerNote ? `${escapeHtml(footerNote)}<br/>` : ""}
                 <a href="${siteUrl}" style="color:${colors.accent}; text-decoration:none;">${siteHost}</a>
               </p>
+              ${unsubscribeUrl ? `<p style="margin:0 0 8px; font-family:${fontBody}; font-size:12px; color:${colors.inkSoft};">
+                ¿Ya no quieres recibir nuestros correos?
+                <a href="${unsubscribeUrl}" style="color:${colors.inkSoft}; text-decoration:underline;">Darme de baja</a>
+              </p>` : ""}
               <p style="margin:0; font-family:${fontBody}; font-size:11px; color:${colors.inkSoft};">
                 &copy; ${new Date().getFullYear()} ${escapeHtml(companyName)}. Todos los derechos reservados.
               </p>
@@ -274,6 +280,70 @@ function buildResetPasswordEmail({ name, resetUrl }) {
   return { subject: `Recupera tu contraseña - ${companyName}`, html, text };
 }
 
+function buildWelcomeEmail({ name, calculatorUrl, unsubscribeUrl }) {
+  const { colors, companyName } = BRAND;
+  const greeting = name ? `Hola ${escapeHtml(name)},` : "Hola,";
+
+  const features = [
+    ["Calcula tus casetas", "Conoce el costo de peaje de tu viaje por las carreteras de México antes de salir."],
+    ["Rutas con varios destinos", "Agrega paradas intermedias y obtén el costo total del recorrido completo."],
+    ["Detalle caseta por caseta", "Revisa cada caseta de la ruta con su costo y ubícala en el mapa."],
+    ["Guías y noticias", "Consulta consejos para tu viaje y novedades sobre las carreteras del país."],
+  ];
+
+  const featuresHtml = features
+    .map(
+      ([title, description]) => `
+        <tr>
+          <td style="padding:0 10px 12px 0; vertical-align:top; color:${colors.accent}; font-weight:700;">&bull;</td>
+          <td style="padding:0 0 12px; vertical-align:top;">
+            <strong>${escapeHtml(title)}.</strong> ${escapeHtml(description)}
+          </td>
+        </tr>`
+    )
+    .join("");
+
+  const bodyHtml = `
+    <p style="margin:0 0 16px;">${greeting}</p>
+    <p style="margin:0 0 16px;">Tu cuenta ya está verificada. ¡Gracias por registrarte en ${escapeHtml(companyName)}!</p>
+    <p style="margin:0 0 12px;">${escapeHtml(companyName)} te ayuda a planear tus viajes por carretera sabiendo cuánto vas a pagar de casetas. Esto es lo que puedes hacer:</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:4px;">
+      ${featuresHtml}
+    </table>
+    ${renderButton({ url: calculatorUrl, label: "Calcular mi ruta" })}
+    <div style="padding:16px; background-color:${colors.accentSoft}; border-radius:8px;">
+      <p style="margin:0;"><strong>Muy pronto:</strong> estamos preparando funciones exclusivas para usuarios registrados. Como ya tienes tu cuenta, serás de los primeros en disfrutarlas.</p>
+    </div>
+    <p style="margin:20px 0 0;">Gracias por confiar en nosotros. ¡Buen viaje!</p>`;
+
+  const html = renderLayout({
+    preheader: `Gracias por registrarte. Conoce todo lo que puedes hacer en ${companyName}.`,
+    heading: `¡Bienvenido a ${companyName}!`,
+    bodyHtml,
+    footerNote: "Recibiste este correo porque creaste una cuenta en nuestro sitio.",
+    unsubscribeUrl,
+  });
+
+  const text = [
+    name ? `Hola ${name},` : "Hola,",
+    "",
+    `Tu cuenta ya está verificada. ¡Gracias por registrarte en ${companyName}!`,
+    "",
+    `${companyName} te ayuda a planear tus viajes por carretera sabiendo cuánto vas a pagar de casetas. Esto es lo que puedes hacer:`,
+    ...features.map(([title, description]) => `- ${title}. ${description}`),
+    "",
+    `Calcula tu ruta: ${calculatorUrl}`,
+    "",
+    "Muy pronto: estamos preparando funciones exclusivas para usuarios registrados. Como ya tienes tu cuenta, serás de los primeros en disfrutarlas.",
+    "",
+    "Gracias por confiar en nosotros. ¡Buen viaje!",
+    "",
+    `Si ya no quieres recibir nuestros correos, puedes darte de baja aquí: ${unsubscribeUrl}`,
+  ].join("\n");
+
+  return { subject: `¡Bienvenido a ${companyName}!`, html, text };
+}
+
 module.exports = {
   BRAND,
   LOGO_CID,
@@ -283,4 +353,5 @@ module.exports = {
   buildContactNotificationEmail,
   buildVerifyAccountEmail,
   buildResetPasswordEmail,
+  buildWelcomeEmail,
 };
