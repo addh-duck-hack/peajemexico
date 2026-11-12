@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { environment } from '@environments/environment';
 import { UserService } from 'src/app/services/user.service';
@@ -48,6 +48,7 @@ export default class Login {
   // Consumo de servicios
   userService = inject(UserService)
   router = inject(Router)
+  private route = inject(ActivatedRoute);
   private seo = inject(SeoService);
   userSession = signal<User>;
 
@@ -58,6 +59,11 @@ export default class Login {
     this.seo.setNoIndex();
     if(this.userService.isTokenValid()){
       this.router.navigate(['/calcular-mi-ruta']);
+      return;
+    }
+    // /login?form=register abre directo el formulario de registro (lo usa la página /baja)
+    if (this.route.snapshot.queryParamMap.get('form') === 'register') {
+      this.changeForm('register');
     }
   }
 

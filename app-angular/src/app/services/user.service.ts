@@ -1,6 +1,6 @@
 import { inject, Injectable, signal, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { UserResponse } from '../shared/interfaces/user.interface';
+import { EmailPreferencesResponse, UserResponse } from '../shared/interfaces/user.interface';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '@environments/environment';
 import { Observable } from 'rxjs';
@@ -94,13 +94,23 @@ export class UserService {
     return this.http.post<UserResponse>(`${ this.env.urlbackend }/api/ds/users/reset-password`,bodyRequest);
   }
 
+  // Estado del link de baja: emailOptOut true/false; responde 404 si la cuenta ya fue eliminada
+  emailPreferencesStatus(token: string): Observable<EmailPreferencesResponse>{
+    return this.http.post<EmailPreferencesResponse>(`${ this.env.urlbackend }/api/ds/users/email-preferences/status`, { token });
+  }
+
   // Baja desde el link de los correos: conserva la cuenta, deja de recibir correos informativos
-  unsubscribeEmails(token: string): Observable<UserResponse>{
-    return this.http.post<UserResponse>(`${ this.env.urlbackend }/api/ds/users/email-preferences/unsubscribe`, { token });
+  unsubscribeEmails(token: string): Observable<EmailPreferencesResponse>{
+    return this.http.post<EmailPreferencesResponse>(`${ this.env.urlbackend }/api/ds/users/email-preferences/unsubscribe`, { token });
+  }
+
+  // Revierte la baja desde el mismo link: vuelve a recibir correos informativos
+  subscribeEmails(token: string): Observable<EmailPreferencesResponse>{
+    return this.http.post<EmailPreferencesResponse>(`${ this.env.urlbackend }/api/ds/users/email-preferences/subscribe`, { token });
   }
 
   // Baja desde el link de los correos: elimina la cuenta (y el correo) por completo
-  deleteAccountFromEmail(token: string): Observable<UserResponse>{
-    return this.http.post<UserResponse>(`${ this.env.urlbackend }/api/ds/users/email-preferences/delete-account`, { token });
+  deleteAccountFromEmail(token: string): Observable<EmailPreferencesResponse>{
+    return this.http.post<EmailPreferencesResponse>(`${ this.env.urlbackend }/api/ds/users/email-preferences/delete-account`, { token });
   }
 }

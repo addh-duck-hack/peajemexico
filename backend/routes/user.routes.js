@@ -98,7 +98,7 @@ const resolveEmailPreferencesUser = async (req, res) => {
 
   const user = await User.findById(decoded.id);
   if (!user) {
-    sendError(res, 404, "USER_NOT_FOUND", "No encontramos una cuenta asociada a este enlace. Es posible que ya haya sido eliminada.");
+    sendError(res, 404, "USER_NOT_FOUND", "Esta cuenta ya fue eliminada.");
     return null;
   }
 
@@ -206,6 +206,21 @@ router.get('/verify', async (req, res) => {
   }
 });
 
+// Estado actual del link de baja, para que la página /baja muestre la opción correcta:
+// `subscribed` (puede darse de baja) o `unsubscribed` (puede volver a darse de alta).
+// Si la cuenta ya fue eliminada responde 404 USER_NOT_FOUND.
+router.post('/email-preferences/status', emailPreferencesRateLimiter, async (req, res) => {
+  try {
+    const user = await resolveEmailPreferencesUser(req, res);
+    if (!user) return;
+
+    res.status(200).json({ emailOptOut: Boolean(user.emailOptOut) });
+  } catch (error) {
+    console.error('Error consultando preferencias de correo:', error);
+    return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Error al procesar la solicitud");
+  }
+});
+
 // Baja de correos: el usuario conserva su cuenta pero ya no recibe correos informativos.
 // Se autentica con el token del link de baja, no requiere sesión.
 router.post('/email-preferences/unsubscribe', emailPreferencesRateLimiter, async (req, res) => {
@@ -218,9 +233,33 @@ router.post('/email-preferences/unsubscribe', emailPreferencesRateLimiter, async
       await user.save();
     }
 
-    res.status(200).json({ message: 'Listo, ya no te enviaremos más correos. Tu cuenta sigue activa.' });
+    res.status(200).json({
+      message: 'Listo, ya no te enviaremos más correos. Tu cuenta sigue activa.',
+      emailOptOut: true,
+    });
   } catch (error) {
     console.error('Error en baja de correos:', error);
+    return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Error al procesar la solicitud");
+  }
+});
+
+// Alta de correos: revierte la baja desde el mismo link.
+router.post('/email-preferences/subscribe', emailPreferencesRateLimiter, async (req, res) => {
+  try {
+    const user = await resolveEmailPreferencesUser(req, res);
+    if (!user) return;
+
+    if (user.emailOptOut) {
+      user.emailOptOut = false;
+      await user.save();
+    }
+
+    res.status(200).json({
+      message: 'Listo, volverás a recibir nuestros correos.',
+      emailOptOut: false,
+    });
+  } catch (error) {
+    console.error('Error en alta de correos:', error);
     return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Error al procesar la solicitud");
   }
 });

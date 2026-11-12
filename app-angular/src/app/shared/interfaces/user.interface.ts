@@ -4,6 +4,12 @@ export interface UserResponse {
   user:    User;
 }
 
+// Respuesta de los endpoints /users/email-preferences/* (página /baja)
+export interface EmailPreferencesResponse {
+  message?:     string;
+  emailOptOut?: boolean;
+}
+
 export interface User {
   _id:          string;
   name:         string;

@@ -11,75 +11,126 @@
         </div>
 
         <div class="w-full">
-          <h1 class="text-[var(--color-ink)] font-bold text-2xl mb-1">Darme de baja</h1>
+          @switch (state()) {
+            @case ('loading') {
+              <h1 class="text-[var(--color-ink)] font-bold text-2xl mb-1">Preferencias de correo</h1>
+              <p class="text-sm font-normal text-[var(--color-ink-soft)] mt-4">
+                <i class="fa-solid fa-spinner fa-spin mr-2"></i>Cargando…
+              </p>
+            }
 
-          @if (completedAction()) {
-            <div class="mt-4 flex items-start gap-2.5 rounded-2xl border border-[var(--color-positive)]/20 bg-[var(--color-positive-soft)] px-4 py-3 alert-in text-left">
-              <svg class="h-5 w-5 flex-none text-[var(--color-positive)]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16Zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5Z" clip-rule="evenodd" />
-              </svg>
-              <p class="text-sm font-semibold text-[var(--color-positive)]">{{ descriptionSuccess() }}</p>
-            </div>
-          } @else {
-            <p class="text-sm font-normal text-[var(--color-ink-soft)] mb-7">Elige qué quieres hacer con tu cuenta de {{ env.companyName }}</p>
+            @case ('deleted') {
+              <h1 class="text-[var(--color-ink)] font-bold text-2xl mb-1">Tu cuenta fue eliminada</h1>
+              <p class="text-sm font-normal text-[var(--color-ink-soft)] mb-7">Borramos tu cuenta y tu correo de nuestros registros, así que ya no recibirás más correos de {{ env.companyName }}. Si cambias de opinión, puedes volver a registrarte cuando quieras.</p>
+              <a
+                routerLink="/login"
+                [queryParams]="{ form: 'register' }"
+                class="flex items-center justify-center w-full py-2.5 rounded-2xl text-[var(--color-ink-invert)] font-semibold bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] transition-colors">
+                Volver a registrarme
+              </a>
+            }
 
-            <div class="rounded-2xl border border-[var(--color-border)] p-4 text-left">
-              <h2 class="text-[var(--color-ink)] font-semibold text-base">No recibir más correos</h2>
-              <p class="text-sm text-[var(--color-ink-soft)] mt-1 mb-4">Conservas tu cuenta y puedes seguir iniciando sesión, pero dejamos de enviarte correos informativos. Solo recibirás los que tú solicites, como el de recuperar tu contraseña.</p>
-              <button
-                type="button"
-                [disabled]="loadingAction() !== null"
-                (click)="unsubscribe()"
-                class="flex items-center justify-center w-full cursor-pointer py-2.5 rounded-2xl text-[var(--color-ink-invert)] font-semibold bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
-                @if (loadingAction() === 'unsubscribe') {
-                  <i class="fa-solid fa-spinner fa-spin mr-2"></i>
-                }
-                No recibir más correos
-              </button>
-            </div>
-
-            <div class="mt-4 rounded-2xl border border-[var(--color-border)] p-4 text-left">
-              <h2 class="text-[var(--color-ink)] font-semibold text-base">Eliminar mi cuenta</h2>
-              <p class="text-sm text-[var(--color-ink-soft)] mt-1 mb-4">Borramos tu cuenta y tu correo de nuestros registros. Ya no podrás iniciar sesión y esta acción no se puede deshacer.</p>
-              @if (!confirmingDelete()) {
-                <button
-                  type="button"
-                  [disabled]="loadingAction() !== null"
-                  (click)="confirmingDelete.set(true)"
-                  class="flex items-center justify-center w-full cursor-pointer py-2.5 rounded-2xl font-semibold border border-[var(--color-border)] text-[var(--color-ink)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
-                  Eliminar mi cuenta
-                </button>
-              } @else {
-                <p class="text-sm font-semibold text-[var(--color-ink)] mb-3">¿Seguro que quieres eliminar tu cuenta?</p>
-                <div class="flex gap-3">
-                  <button
-                    type="button"
-                    [disabled]="loadingAction() !== null"
-                    (click)="confirmingDelete.set(false)"
-                    class="flex-1 cursor-pointer py-2.5 rounded-2xl font-semibold border border-[var(--color-border)] text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    [disabled]="loadingAction() !== null"
-                    (click)="deleteAccount()"
-                    class="flex flex-1 items-center justify-center cursor-pointer py-2.5 rounded-2xl text-[var(--color-ink-invert)] font-semibold bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
-                    @if (loadingAction() === 'delete') {
-                      <i class="fa-solid fa-spinner fa-spin mr-2"></i>
-                    }
-                    Sí, eliminar
-                  </button>
-                </div>
-              }
-            </div>
-
-            @if (descriptionError() !== '') {
+            @case ('invalid') {
+              <h1 class="text-[var(--color-ink)] font-bold text-2xl mb-1">Preferencias de correo</h1>
               <div class="mt-4 flex items-start gap-2.5 rounded-2xl border border-[var(--color-accent)]/20 bg-[var(--color-accent-soft)] px-4 py-3 alert-in text-left">
                 <svg class="h-5 w-5 flex-none text-[var(--color-accent)]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
                   <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16ZM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22Z" clip-rule="evenodd" />
                 </svg>
                 <p class="text-sm font-semibold text-[var(--color-accent)]">{{ descriptionError() }}</p>
               </div>
+            }
+
+            @default {
+              @if (state() === 'unsubscribed') {
+                <h1 class="text-[var(--color-ink)] font-bold text-2xl mb-1">Ya no recibes nuestros correos</h1>
+                <p class="text-sm font-normal text-[var(--color-ink-soft)] mb-7">Tu cuenta de {{ env.companyName }} sigue activa. Puedes volver a recibir correos cuando quieras.</p>
+              } @else {
+                <h1 class="text-[var(--color-ink)] font-bold text-2xl mb-1">Darme de baja</h1>
+                <p class="text-sm font-normal text-[var(--color-ink-soft)] mb-7">Elige qué quieres hacer con tu cuenta de {{ env.companyName }}</p>
+              }
+
+              @if (descriptionSuccess() !== '') {
+                <div class="mb-4 flex items-start gap-2.5 rounded-2xl border border-[var(--color-positive)]/20 bg-[var(--color-positive-soft)] px-4 py-3 alert-in text-left">
+                  <svg class="h-5 w-5 flex-none text-[var(--color-positive)]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16Zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5Z" clip-rule="evenodd" />
+                  </svg>
+                  <p class="text-sm font-semibold text-[var(--color-positive)]">{{ descriptionSuccess() }}</p>
+                </div>
+              }
+
+              <div class="rounded-2xl border border-[var(--color-border)] p-4 text-left">
+                @if (state() === 'unsubscribed') {
+                  <h2 class="text-[var(--color-ink)] font-semibold text-base">Volver a recibir correos</h2>
+                  <p class="text-sm text-[var(--color-ink-soft)] mt-1 mb-4">Te volveremos a enviar correos informativos de {{ env.companyName }}. Puedes darte de baja otra vez desde este mismo enlace.</p>
+                  <button
+                    type="button"
+                    [disabled]="loadingAction() !== null"
+                    (click)="subscribe()"
+                    class="flex items-center justify-center w-full cursor-pointer py-2.5 rounded-2xl text-[var(--color-ink-invert)] font-semibold bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+                    @if (loadingAction() === 'subscribe') {
+                      <i class="fa-solid fa-spinner fa-spin mr-2"></i>
+                    }
+                    Volver a recibir correos
+                  </button>
+                } @else {
+                  <h2 class="text-[var(--color-ink)] font-semibold text-base">No recibir más correos</h2>
+                  <p class="text-sm text-[var(--color-ink-soft)] mt-1 mb-4">Conservas tu cuenta y puedes seguir iniciando sesión, pero dejamos de enviarte correos informativos. Solo recibirás los que tú solicites, como el de recuperar tu contraseña.</p>
+                  <button
+                    type="button"
+                    [disabled]="loadingAction() !== null"
+                    (click)="unsubscribe()"
+                    class="flex items-center justify-center w-full cursor-pointer py-2.5 rounded-2xl text-[var(--color-ink-invert)] font-semibold bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+                    @if (loadingAction() === 'unsubscribe') {
+                      <i class="fa-solid fa-spinner fa-spin mr-2"></i>
+                    }
+                    No recibir más correos
+                  </button>
+                }
+              </div>
+
+              <div class="mt-4 rounded-2xl border border-[var(--color-border)] p-4 text-left">
+                <h2 class="text-[var(--color-ink)] font-semibold text-base">Eliminar mi cuenta</h2>
+                <p class="text-sm text-[var(--color-ink-soft)] mt-1 mb-4">Borramos tu cuenta y tu correo de nuestros registros. Ya no podrás iniciar sesión y esta acción no se puede deshacer.</p>
+                @if (!confirmingDelete()) {
+                  <button
+                    type="button"
+                    [disabled]="loadingAction() !== null"
+                    (click)="confirmingDelete.set(true)"
+                    class="flex items-center justify-center w-full cursor-pointer py-2.5 rounded-2xl font-semibold border border-[var(--color-border)] text-[var(--color-ink)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+                    Eliminar mi cuenta
+                  </button>
+                } @else {
+                  <p class="text-sm font-semibold text-[var(--color-ink)] mb-3">¿Seguro que quieres eliminar tu cuenta?</p>
+                  <div class="flex gap-3">
+                    <button
+                      type="button"
+                      [disabled]="loadingAction() !== null"
+                      (click)="confirmingDelete.set(false)"
+                      class="flex-1 cursor-pointer py-2.5 rounded-2xl font-semibold border border-[var(--color-border)] text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="loadingAction() !== null"
+                      (click)="deleteAccount()"
+                      class="flex flex-1 items-center justify-center cursor-pointer py-2.5 rounded-2xl text-[var(--color-ink-invert)] font-semibold bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+                      @if (loadingAction() === 'delete') {
+                        <i class="fa-solid fa-spinner fa-spin mr-2"></i>
+                      }
+                      Sí, eliminar
+                    </button>
+                  </div>
+                }
+              </div>
+
+              @if (descriptionError() !== '') {
+                <div class="mt-4 flex items-start gap-2.5 rounded-2xl border border-[var(--color-accent)]/20 bg-[var(--color-accent-soft)] px-4 py-3 alert-in text-left">
+                  <svg class="h-5 w-5 flex-none text-[var(--color-accent)]" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16ZM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22Z" clip-rule="evenodd" />
+                  </svg>
+                  <p class="text-sm font-semibold text-[var(--color-accent)]">{{ descriptionError() }}</p>
+                </div>
+              }
             }
           }
 

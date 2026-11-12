@@ -72,7 +72,7 @@ const tollCalculatorRateLimiter = createRateLimiter({
 
 const emailPreferencesRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  max: 40,
   code: "RATE_LIMIT_EMAIL_PREFERENCES_EXCEEDED",
   message: "Demasiados intentos. Intenta nuevamente más tarde.",
 });

@@ -261,6 +261,88 @@ paths:
         "404":
           $ref: "#/components/responses/UserNotFound"
 
+  /api/ds/users/email-preferences/status:
+    post:
+      tags: [Auth]
+      summary: Consultar el estado del link de baja
+      x-status: live
+      description: >
+        Se autoriza con el token `email_preferences` del link de baja. La
+        página `/baja` lo consulta al cargar para decidir qué mostrar:
+        `emailOptOut: false` (puede darse de baja), `emailOptOut: true`
+        (puede volver a darse de alta) o 404 si la cuenta ya fue eliminada.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          description: Estado actual
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  emailOptOut:
+                    type: boolean
+        "400":
+          description: Token faltante, inválido o expirado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/ds/users/email-preferences/subscribe:
+    post:
+      tags: [Auth]
+      summary: Volver a recibir correos informativos (revierte la baja)
+      x-status: live
+      description: >
+        Se autoriza con el mismo token `email_preferences` del link de baja.
+        Marca `emailOptOut: false`. Es idempotente. Responde
+        `{ message, emailOptOut }`, igual que `unsubscribe`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          description: Alta aplicada (o ya estaba aplicada)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          description: Token faltante, inválido o expirado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
   /api/ds/users/email-preferences/unsubscribe:
     post:
       tags: [Auth]
