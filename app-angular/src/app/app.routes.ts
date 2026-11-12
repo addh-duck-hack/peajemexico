@@ -57,6 +57,7 @@ export const routes: Routes = [
       { path: 'noticias', loadComponent: () => import('./pages/admin/admin-news-list/admin-news-list') },
       { path: 'noticias/nueva', loadComponent: () => import('./pages/admin/admin-news-form/admin-news-form') },
       { path: 'noticias/:id/editar', loadComponent: () => import('./pages/admin/admin-news-form/admin-news-form') },
+      { path: 'usuarios', loadComponent: () => import('./pages/admin/admin-users-list/admin-users-list') },
     ]
   },
   {

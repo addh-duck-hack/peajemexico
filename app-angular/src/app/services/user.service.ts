@@ -1,7 +1,7 @@
 import { inject, Injectable, signal, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { EmailPreferencesResponse, UserResponse } from '../shared/interfaces/user.interface';
-import { HttpClient } from '@angular/common/http';
+import { EmailPreferencesResponse, User, UserResponse } from '../shared/interfaces/user.interface';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from '@environments/environment';
 import { Observable } from 'rxjs';
 
@@ -112,5 +112,25 @@ export class UserService {
   // Baja desde el link de los correos: elimina la cuenta (y el correo) por completo
   deleteAccountFromEmail(token: string): Observable<EmailPreferencesResponse>{
     return this.http.post<EmailPreferencesResponse>(`${ this.env.urlbackend }/api/ds/users/email-preferences/delete-account`, { token });
+  }
+
+  // --- Administración de usuarios (/admin/usuarios, solo super_admin) ---
+
+  private authHeaders(token: string): HttpHeaders {
+    return new HttpHeaders({ Authorization: `Bearer ${token}` });
+  }
+
+  getAllUsers(token: string): Observable<User[]> {
+    return this.http.get<User[]>(`${ this.env.urlbackend }/api/ds/users`, { headers: this.authHeaders(token) });
+  }
+
+  // Envía el correo de bienvenida a un usuario ya verificado
+  sendWelcomeEmail(id: string, token: string): Observable<UserResponse> {
+    return this.http.post<UserResponse>(`${ this.env.urlbackend }/api/ds/users/${ id }/send-welcome-email`, {}, { headers: this.authHeaders(token) });
+  }
+
+  // Reenvía el correo de verificación (con un link nuevo) a un usuario sin verificar
+  sendVerificationEmail(id: string, token: string): Observable<UserResponse> {
+    return this.http.post<UserResponse>(`${ this.env.urlbackend }/api/ds/users/${ id }/send-verification-email`, {}, { headers: this.authHeaders(token) });
   }
 }

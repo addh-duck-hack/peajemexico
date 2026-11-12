@@ -39,6 +39,12 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // Fecha del último envío del correo de bienvenida (automático al verificar la cuenta
+  // o manual desde /admin/usuarios). null = nunca se le ha enviado.
+  welcomeEmailSentAt: {
+    type: Date,
+    default: null
+  },
   createdAt: {
     type: Date,
     default: Date.now

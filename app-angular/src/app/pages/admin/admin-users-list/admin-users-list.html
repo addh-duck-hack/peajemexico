@@ -1,0 +1,101 @@
+<navbar />
+
+<main class="bg-[var(--color-bg)] min-h-screen">
+  <section class="border-b border-[var(--color-border)]">
+    <div class="max-w-screen-xl mx-auto px-4 md:px-6 lg:px-8 py-8">
+      <a routerLink="/admin" class="text-sm font-semibold text-[var(--color-accent)] hover:text-[var(--color-accent-hover)]">
+        &larr; Panel de administración
+      </a>
+      <h1 class="mt-2 text-2xl md:text-3xl font-bold text-[var(--color-ink)]">Usuarios</h1>
+      @if (!loading() && total() > 0) {
+        <p class="mt-2 text-sm text-[var(--color-ink-soft)]">
+          {{ total() }} registrados · {{ verifiedCount() }} verificados · {{ total() - verifiedCount() }} sin verificar · {{ welcomePendingCount() }} con bienvenida pendiente
+        </p>
+      }
+    </div>
+  </section>
+
+  <section class="max-w-screen-xl mx-auto px-4 md:px-6 lg:px-8 py-8">
+    @if (error()) {
+      <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        {{ error() }}
+      </div>
+    }
+    @if (success()) {
+      <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        {{ success() }}
+      </div>
+    }
+
+    @if (loading()) {
+      <p class="text-[var(--color-ink-soft)]">Cargando…</p>
+    } @else if (items().length === 0) {
+      <p class="text-[var(--color-ink-soft)]">Todavía no hay usuarios registrados.</p>
+    } @else {
+      <div class="overflow-x-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <table class="w-full text-sm text-left">
+          <thead class="text-xs uppercase text-[var(--color-ink-soft)] border-b border-[var(--color-border)]">
+            <tr>
+              <th class="px-4 py-3">Nombre</th>
+              <th class="px-4 py-3">Correo</th>
+              <th class="px-4 py-3">Rol</th>
+              <th class="px-4 py-3">Registro</th>
+              <th class="px-4 py-3">Cuenta</th>
+              <th class="px-4 py-3">Bienvenida</th>
+              <th class="px-4 py-3 text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of items(); track item._id) {
+              <tr class="border-b border-[var(--color-border)] last:border-0">
+                <td class="px-4 py-3 font-medium text-[var(--color-ink)] max-w-xs truncate">{{ item.name }}</td>
+                <td class="px-4 py-3 text-[var(--color-ink-soft)]">{{ item.email }}</td>
+                <td class="px-4 py-3 text-[var(--color-ink-soft)]">{{ item.role === 'super_admin' ? 'Administrador' : 'Cliente' }}</td>
+                <td class="px-4 py-3 text-[var(--color-ink-soft)] whitespace-nowrap">{{ item.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td class="px-4 py-3">
+                  @if (item.isVerified) {
+                    <span class="inline-flex items-center rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold px-2.5 py-0.5">Verificada</span>
+                  } @else {
+                    <span class="inline-flex items-center rounded-full bg-amber-100 text-amber-800 text-xs font-semibold px-2.5 py-0.5">Sin verificar</span>
+                  }
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap">
+                  @if (item.emailOptOut) {
+                    <span class="inline-flex items-center rounded-full bg-gray-100 text-gray-700 text-xs font-semibold px-2.5 py-0.5">Dado de baja</span>
+                  } @else if (item.welcomeEmailSentAt) {
+                    <span class="text-[var(--color-ink-soft)]">Enviada {{ item.welcomeEmailSentAt | date: 'dd/MM/yyyy' }}</span>
+                  } @else if (item.isVerified) {
+                    <span class="inline-flex items-center rounded-full bg-amber-100 text-amber-800 text-xs font-semibold px-2.5 py-0.5">Pendiente</span>
+                  } @else {
+                    <span class="text-[var(--color-ink-soft)]">—</span>
+                  }
+                </td>
+                <td class="px-4 py-3">
+                  <div class="flex items-center justify-end gap-2">
+                    @if (!item.isVerified) {
+                      <button
+                        type="button"
+                        [disabled]="busyId() !== null"
+                        (click)="sendVerification(item)"
+                        class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--color-border)] text-[var(--color-ink)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
+                        {{ busyId() === item._id ? 'Enviando…' : 'Enviar verificación' }}
+                      </button>
+                    } @else if (!item.emailOptOut) {
+                      <button
+                        type="button"
+                        [disabled]="busyId() !== null"
+                        (click)="sendWelcome(item)"
+                        class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--color-border)] text-[var(--color-ink)] hover:border-[var(--color-accent)] hover:text-[var(--color-accent)] transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed">
+                        {{ busyId() === item._id ? 'Enviando…' : (item.welcomeEmailSentAt ? 'Reenviar bienvenida' : 'Enviar bienvenida') }}
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</main>

@@ -44,31 +44,54 @@ const {
   maxFileSizeMB: 5,
 });
 
-// Correo de bienvenida: se manda una sola vez, justo después de que el usuario verifica
-// su correo. Incluye en el footer (y en el header List-Unsubscribe) el link de baja, que
-// lleva a la página /baja del frontend con un token `email_preferences`.
+// Transporter de la bandeja transaccional (verificación, reset, bienvenida)
+const createCodesTransporter = () => nodemailer.createTransport({
+  host: process.env.EMAIL_CODES_HOST,
+  port: parseInt(process.env.EMAIL_CODES_PORT || '587', 10),
+  secure: false,
+  auth: {
+    user: process.env.EMAIL_CODES_USER,
+    pass: process.env.EMAIL_CODES_PASS,
+  },
+});
+
+// Correo de verificación de cuenta: lleva a la página /users/verify del frontend con un
+// token `email_verification` nuevo (expira según JWT_EMAIL_VERIFY_EXPIRES_IN). Se usa al
+// registrarse y en el reenvío manual desde /admin/usuarios.
+const sendVerificationEmail = async (user) => {
+  const token = signEmailVerificationToken({ id: user._id });
+  // Url de frontend (no un endpoint) para dar visibilidad al usuario del resultado
+  const verifyUrl = `${process.env.FRONTEND_URL}/users/verify?token=${token}`;
+
+  const { subject, html, text } = buildVerifyAccountEmail({ name: user.name, verifyUrl });
+  const logoAttachment = await getLogoAttachment();
+
+  await createCodesTransporter().sendMail({
+    from: process.env.EMAIL_CODES_USER,
+    to: user.email,
+    subject,
+    text,
+    html,
+    attachments: [logoAttachment],
+  });
+};
+
+// Correo de bienvenida: se manda automáticamente justo después de que el usuario verifica
+// su correo, y manualmente desde /admin/usuarios. Incluye en el footer (y en el header
+// List-Unsubscribe) el link de baja, que lleva a la página /baja del frontend con un
+// token `email_preferences`. Devuelve false (sin enviar) si el usuario se dio de baja.
 const sendWelcomeEmail = async (user) => {
-  if (user.emailOptOut) return;
+  if (user.emailOptOut) return false;
 
   const frontendBase = process.env.FRONTEND_URL;
   const token = signEmailPreferencesToken({ id: user._id });
   const unsubscribeUrl = `${frontendBase}/baja?token=${token}`;
   const calculatorUrl = `${frontendBase}/calcular-mi-ruta`;
 
-  const transporter = nodemailer.createTransport({
-    host: process.env.EMAIL_CODES_HOST,
-    port: parseInt(process.env.EMAIL_CODES_PORT || '587', 10),
-    secure: false,
-    auth: {
-      user: process.env.EMAIL_CODES_USER,
-      pass: process.env.EMAIL_CODES_PASS,
-    },
-  });
-
   const { subject, html, text } = buildWelcomeEmail({ name: user.name, calculatorUrl, unsubscribeUrl });
   const logoAttachment = await getLogoAttachment();
 
-  await transporter.sendMail({
+  await createCodesTransporter().sendMail({
     from: process.env.EMAIL_CODES_USER,
     to: user.email,
     subject,
@@ -77,6 +100,10 @@ const sendWelcomeEmail = async (user) => {
     attachments: [logoAttachment],
     headers: { "List-Unsubscribe": `<${unsubscribeUrl}>` },
   });
+
+  user.welcomeEmailSentAt = new Date();
+  await user.save();
+  return true;
 };
 
 // Resuelve el usuario dueño de un token `email_preferences` (link de baja). Responde el
@@ -119,39 +146,10 @@ router.post("/register", registerRateLimiter, validateRegisterPayload, async (re
 
     const user = new User({ name, email, password, role: ROLES.CUSTOMER });
     await user.save(); // Aquí la contraseña se encriptará automáticamente
-    // Generar token de verificación (expira en 24h)
-    const token = signEmailVerificationToken({ id: user._id });
-
-    // Se enviara el correo con una url de frontend para verificar el email, esto para dar visibilidad al usuario y no solo consumir un endpoint
-    const backendBase = process.env.FRONTEND_URL;
-    const verifyUrl = `${backendBase}/users/verify?token=${token}`;
-
-    // Configurar transporter usando variables de entorno
-    const transporter = nodemailer.createTransport({
-      host: process.env.EMAIL_CODES_HOST,
-      port: parseInt(process.env.EMAIL_CODES_PORT || '587', 10),
-      secure: false,
-      auth: {
-        user: process.env.EMAIL_CODES_USER,
-        pass: process.env.EMAIL_CODES_PASS,
-      },
+    // Enviar correo de verificación (no bloquear el flujo si falla el envío)
+    sendVerificationEmail(user).catch(err => {
+      console.error('Error enviando correo de verificación:', err);
     });
-
-    const { subject, html, text } = buildVerifyAccountEmail({ name: user.name, verifyUrl });
-
-    // Enviar correo (no bloquear el flujo si falla el envío)
-    getLogoAttachment()
-      .then((logoAttachment) => transporter.sendMail({
-        from: process.env.EMAIL_CODES_USER,
-        to: user.email,
-        subject,
-        text,
-        html,
-        attachments: [logoAttachment],
-      }))
-      .catch(err => {
-        console.error('Error enviando correo de verificación:', err);
-      });
 
     res.status(201).json({
       message: "Usuario registrado con éxito. Revisa tu correo para verificar la cuenta.",
@@ -480,12 +478,77 @@ router.patch(
 });
 
 // Ruta para obtener todos los usuarios
-router.get("/", verifyToken, authorizeRoles(ROLES.STORE_ADMIN, ROLES.SUPER_ADMIN), async (req, res) => {
+router.get("/", verifyToken, authorizeRoles(ROLES.SUPER_ADMIN), async (req, res) => {
   try {
-    const users = await User.find().select("_id name email role isVerified createdAt");
+    const users = await User.find()
+      .select("_id name email role isVerified emailOptOut welcomeEmailSentAt createdAt")
+      .sort({ createdAt: -1 });
     res.json(users);
   } catch (error) {
     return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Error al obtener usuarios");
+  }
+});
+
+// Envío manual del correo de bienvenida desde /admin/usuarios (solo cuentas verificadas).
+// A diferencia del envío automático, espera el resultado del SMTP para informar al admin.
+router.post(
+  "/:id/send-welcome-email",
+  validateObjectIdParam("id"),
+  verifyToken,
+  authorizeRoles(ROLES.SUPER_ADMIN),
+  async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return sendError(res, 404, "USER_NOT_FOUND", "Usuario no encontrado");
+    }
+    if (!user.isVerified) {
+      return sendError(res, 409, "USER_NOT_VERIFIED", "El usuario aún no verifica su cuenta; envíale el correo de verificación.");
+    }
+    if (user.emailOptOut) {
+      return sendError(res, 409, "USER_EMAIL_OPT_OUT", "El usuario se dio de baja de los correos; no se le envió el correo.");
+    }
+
+    try {
+      await sendWelcomeEmail(user);
+    } catch (err) {
+      console.error('Error enviando correo de bienvenida (admin):', err);
+      return sendError(res, 502, "EMAIL_SEND_FAILED", "No se pudo enviar el correo. Intenta nuevamente más tarde.");
+    }
+
+    res.status(200).json({ message: `Correo de bienvenida enviado a ${user.email}`, user: sanitizeUser(user) });
+  } catch (error) {
+    return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Error al enviar el correo de bienvenida");
+  }
+});
+
+// Reenvío manual del correo de verificación desde /admin/usuarios (solo cuentas sin
+// verificar). Genera un link nuevo, útil cuando el del registro ya expiró.
+router.post(
+  "/:id/send-verification-email",
+  validateObjectIdParam("id"),
+  verifyToken,
+  authorizeRoles(ROLES.SUPER_ADMIN),
+  async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return sendError(res, 404, "USER_NOT_FOUND", "Usuario no encontrado");
+    }
+    if (user.isVerified) {
+      return sendError(res, 409, "USER_ALREADY_VERIFIED", "El usuario ya verificó su cuenta.");
+    }
+
+    try {
+      await sendVerificationEmail(user);
+    } catch (err) {
+      console.error('Error enviando correo de verificación (admin):', err);
+      return sendError(res, 502, "EMAIL_SEND_FAILED", "No se pudo enviar el correo. Intenta nuevamente más tarde.");
+    }
+
+    res.status(200).json({ message: `Correo de verificación enviado a ${user.email}`, user: sanitizeUser(user) });
+  } catch (error) {
+    return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Error al enviar el correo de verificación");
   }
 });
 

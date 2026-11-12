@@ -27,12 +27,13 @@ info:
       en `authorizeRoles(...)`, pero `middleware/authMiddleware.js` (fuente
       de verdad) solo define los roles `super_admin` y `customer` (igual que
       el enum de `models/user.model.js`). Como `user.routes.js` ya está
-      montado, esto es un bug activo hoy, no solo teórico: `GET
-      /api/ds/users` y `DELETE /api/ds/users/{id}` responden siempre `500
+      montado, esto es un bug activo hoy, no solo teórico: `DELETE
+      /api/ds/users/{id}` responde siempre `500
       RBAC_CONFIGURATION_INVALID` sin importar el rol de quien llame, y `PUT
       /api/ds/users/{id}` falla igual salvo que el usuario se edite a sí
       mismo. Pendiente decidir si se agrega `store_admin` a `ROLES` o si
-      estas rutas deben exigir solo `super_admin`.
+      estas rutas deben exigir solo `super_admin`. `GET /api/ds/users` ya se
+      corrigió (exige solo `super_admin`) porque lo usa `/admin/usuarios`.
     - `validationMiddleware.js` expone `validateStoreConfigPayload`
       (storeName/storeSlug/theme/homeBlocks) sin ningún router que lo
       consuma; parece código heredado de otro proyecto (tienda
@@ -647,6 +648,68 @@ paths:
           $ref: "#/components/responses/UserNotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
+
+  /api/ds/users/{id}/send-welcome-email:
+    post:
+      tags: [Users]
+      summary: Enviar (o reenviar) el correo de bienvenida a un usuario verificado
+      x-status: live
+      description: >
+        Solo `super_admin`; lo usa `/admin/usuarios`. Espera el resultado del
+        SMTP y actualiza `welcomeEmailSentAt`. Responde `{ message, user }`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Correo enviado
+        "401":
+          description: Token faltante o inválido
+        "403":
+          description: El rol no es `super_admin`
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "409":
+          description: >
+            `USER_NOT_VERIFIED` (la cuenta no está verificada) o
+            `USER_EMAIL_OPT_OUT` (el usuario se dio de baja de los correos)
+        "502":
+          description: "`EMAIL_SEND_FAILED`: el servidor de correo rechazó o no respondió"
+
+  /api/ds/users/{id}/send-verification-email:
+    post:
+      tags: [Users]
+      summary: Reenviar el correo de verificación a un usuario sin verificar
+      x-status: live
+      description: >
+        Solo `super_admin`; lo usa `/admin/usuarios`. Genera un token
+        `email_verification` nuevo. Responde `{ message, user }`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Correo enviado
+        "401":
+          description: Token faltante o inválido
+        "403":
+          description: El rol no es `super_admin`
+        "404":
+          $ref: "#/components/responses/UserNotFound"
+        "409":
+          description: "`USER_ALREADY_VERIFIED`: la cuenta ya está verificada"
+        "502":
+          description: "`EMAIL_SEND_FAILED`: el servidor de correo rechazó o no respondió"
 
   /api/ds/users/{id}/password:
     patch:

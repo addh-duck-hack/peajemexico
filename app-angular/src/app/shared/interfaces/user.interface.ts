@@ -17,6 +17,7 @@ export interface User {
   role:         string;
   isVerified:   boolean;
   emailOptOut?: boolean;
+  welcomeEmailSentAt?: string | null;
   createdAt:    Date;
   __v:          number;
   profileImage: string;
