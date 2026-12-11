@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: PeajeMexico API
-  version: 1.1.0
+  version: 1.2.0
   description: >
     API backend de PeajeMexico: calculadora de costos de casetas para rutas
     en la red carretera federal de México, respaldada por la API de Ruteo del
@@ -38,6 +38,10 @@ info:
       (storeName/storeSlug/theme/homeBlocks) sin ningún router que lo
       consuma; parece código heredado de otro proyecto (tienda
       multi-tenant), no de PeajeMexico.
+    - Los rate limits son por IP y en memoria del proceso. La IP es `req.ip`
+      (respeta `trust proxy` de `server.js`, hoy 1 salto: Nginx Proxy
+      Manager); el primer valor de `X-Forwarded-For` enviado por el cliente
+      no se usa.
     - El servido estático de `/api/ds/uploads` (`express.static`) también
       está comentado en `server.js`; los `imagePath` que devolvería
       `/products-image` no son descargables hoy.
@@ -436,7 +440,13 @@ paths:
       x-status: live
       description: >
         Envía token `reset_password` hacia
-        `${FRONTEND_URL}/reset-password?token=...`.
+        `${FRONTEND_URL}/reset-password?token=...`. Responde siempre el
+        mismo 200 ("Si el correo está registrado, recibirás un enlace...")
+        exista o no la cuenta, para no revelar qué correos están registrados;
+        el correo se envía en segundo plano. `email` debe ser un string con
+        formato de correo (un objeto como `{"$gt": ""}` responde 400).
+        Limitado a 5 solicitudes / 15 minutos por IP
+        (`forgotPasswordRateLimiter`).
       requestBody:
         required: true
         content:
@@ -445,15 +455,15 @@ paths:
               $ref: "#/components/schemas/ForgotPasswordRequest"
       responses:
         "200":
-          description: Enlace de recuperación enviado
+          description: Solicitud recibida (misma respuesta exista o no la cuenta)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
-        "404":
-          $ref: "#/components/responses/UserNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -462,6 +472,13 @@ paths:
       tags: [Auth]
       summary: Cambiar contraseña con token de reset
       x-status: live
+      description: >
+        El token es de un solo uso: lleva la `passwordVersion` del usuario
+        (claim `pv`) y el cambio se aplica de forma atómica solo si sigue
+        coincidiendo. Al aplicarse, `passwordVersion` sube, lo que invalida
+        este link, cualquier otro emitido antes y todas las sesiones abiertas
+        (`401 TOKEN_REVOKED`). Limitado a 10 solicitudes / 15 minutos por IP
+        (`resetPasswordRateLimiter`).
       requestBody:
         required: true
         content:
@@ -476,13 +493,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/MessageResponse"
         "400":
-          description: Token faltante/inválido/expirado o contraseña inválida
+          description: >
+            Token faltante/inválido/expirado o ya usado
+            (`RESET_TOKEN_INVALID_OR_EXPIRED`), o contraseña inválida
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           $ref: "#/components/responses/UserNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/ds/users/login:
     post:
@@ -546,6 +567,34 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /api/ds/users/me:
+    get:
+      tags: [Users]
+      summary: Usuario de la sesión actual
+      x-status: live
+      description: >
+        Lo consulta el frontend al cargar la app (`UserService.refreshSession`)
+        para confirmar que la sesión guardada sigue vigente y refrescar
+        nombre/rol. Responde `401 TOKEN_REVOKED` si la contraseña cambió
+        después de emitir el token o si la cuenta fue eliminada.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Usuario de la sesión
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: "#/components/schemas/UserPublic"
+                required: [user]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -716,6 +765,11 @@ paths:
       tags: [Users]
       summary: Cambiar contraseña del usuario autenticado (solo dueño)
       x-status: live
+      description: >
+        Sube `passwordVersion`, lo que cierra todas las sesiones abiertas del
+        usuario (incluida la que hizo la petición). La respuesta trae un
+        `token` de acceso nuevo para que quien hizo el cambio conserve su
+        sesión.
       security:
         - bearerAuth: []
       parameters:
@@ -732,7 +786,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MessageResponse"
+                type: object
+                properties:
+                  message:
+                    type: string
+                  token:
+                    type: string
+                    description: Token de acceso nuevo (el anterior queda revocado)
+                required: [message, token]
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -802,6 +863,11 @@ components:
       description: >
         JWT de acceso (tokenType=access) firmado con HS256.
         Validación estricta de issuer (JWT_ISSUER) y audience (JWT_AUDIENCE).
+        Además de la firma, en cada petición se consulta al usuario: el token
+        se rechaza (`401 TOKEN_REVOKED`) si la cuenta ya no existe o si su
+        claim `pv` no coincide con `passwordVersion` (la contraseña cambió
+        después de emitirlo). Tokens sin `pv` cuentan como versión 0. El rol
+        efectivo se toma de la base de datos, no del token.
 
   parameters:
     UserIdParam:
@@ -820,7 +886,10 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     Unauthorized:
-      description: No autenticado o token inválido
+      description: >
+        No autenticado o token inválido. Códigos: `TOKEN_REQUIRED`,
+        `TOKEN_INVALID_OR_EXPIRED`, `TOKEN_REVOKED` (contraseña cambiada o
+        cuenta eliminada), `TOKEN_INVALID_ROLE`.
       content:
         application/json:
           schema:
@@ -1071,20 +1140,24 @@ components:
 
     RouteCostRequest:
       type: object
-      description: Body compartido por /route/cost/calculate y /route/cost/details.
+      description: >
+        Body compartido por /route/cost/calculate y /route/cost/details. Cada
+        campo acepta texto o número (se normaliza a texto, máx. 100
+        caracteres); objetos, arreglos o booleanos responden 400
+        (`MISSING_PARAMETER_TEXT`, o `INVALID_PARAMETER` para `over`).
       properties:
         origin:
-          type: string
+          oneOf: [{ type: string }, { type: number }]
           description: id_dest de origen (obtenido de /api/ds/destination/{search}).
         destination:
-          type: string
+          oneOf: [{ type: string }, { type: number }]
           description: id_dest de destino.
         vehicleType:
-          type: string
+          oneOf: [{ type: string }, { type: number }]
           description: Clave de tipo de vehículo aceptada por la API del INEGI.
         over:
-          type: string
-          description: Ejes excedentes, si el tipo de vehículo aplica.
+          oneOf: [{ type: string }, { type: number }]
+          description: Ejes excedentes, si el tipo de vehículo aplica. Opcional.
       required: [origin, destination, vehicleType]
 
     InegiMeta:

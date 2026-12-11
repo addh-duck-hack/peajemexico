@@ -8,11 +8,15 @@ const {
   validateLoginPayload,
   validateUpdateUserPayload,
   validatePasswordChangePayload,
+  validateForgotPasswordPayload,
+  validateResetPasswordPayload,
 } = require("../middleware/validationMiddleware");
 const {
   registerRateLimiter,
   loginRateLimiter,
   emailPreferencesRateLimiter,
+  forgotPasswordRateLimiter,
+  resetPasswordRateLimiter,
 } = require("../middleware/rateLimitMiddleware");
 const { createSingleImageUploadMiddlewares } = require("../middleware/imageUploadMiddleware");
 const { sendError } = require("../utils/httpResponses");
@@ -26,12 +30,14 @@ const {
   verifyEmailVerificationToken,
   verifyResetPasswordToken,
   verifyEmailPreferencesToken,
+  getTokenPasswordVersion,
 } = require("../utils/jwt");
 
 const sanitizeUser = (userDoc) => {
   if (!userDoc) return null;
   const user = typeof userDoc.toObject === "function" ? userDoc.toObject() : { ...userDoc };
   delete user.password;
+  delete user.passwordVersion;
   return user;
 };
 
@@ -282,58 +288,40 @@ router.post('/email-preferences/delete-account', emailPreferencesRateLimiter, as
   }
 });
 
-// Ruta para solicitar reset de contraseña
-router.post('/forgot-password', async (req, res) => {
+// Ruta para solicitar reset de contraseña. Responde siempre lo mismo exista o no el
+// correo, para no revelar qué cuentas están registradas. El email llega validado como
+// string (validateForgotPasswordPayload): un objeto como {"$gt": ""} ya no llega a Mongo.
+const FORGOT_PASSWORD_MESSAGE =
+  "Si el correo está registrado, recibirás un enlace para cambiar la contraseña.";
+
+router.post('/forgot-password', forgotPasswordRateLimiter, validateForgotPasswordPayload, async (req, res) => {
   const { email } = req.body;
 
-  if (!email) {
-    return sendError(res, 400, "MISSING_FIELDS", "Email es requerido");
-  }
-
   try {
-    // Buscar usuario por email
     const user = await User.findOne({ email });
-    if (!user) {
-      return sendError(res, 404, "USER_NOT_FOUND", "Usuario no encontrado");
+
+    if (user) {
+      const token = signResetPasswordToken({ id: user._id, passwordVersion: user.passwordVersion });
+      const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${token}`;
+      const { subject, html, text } = buildResetPasswordEmail({ name: user.name, resetUrl });
+
+      // Envío en segundo plano: esperar al SMTP solo cuando el usuario existe haría que
+      // el tiempo de respuesta revelara si el correo está registrado.
+      getLogoAttachment()
+        .then((logoAttachment) => createCodesTransporter().sendMail({
+          from: process.env.EMAIL_CODES_USER,
+          to: user.email,
+          subject,
+          text,
+          html,
+          attachments: [logoAttachment],
+        }))
+        .catch(err => {
+          console.error('Error enviando correo de reset:', err);
+        });
     }
 
-    // Generar token de reset
-    const token = signResetPasswordToken({ id: user._id });
-
-    // URL para reset
-    const frontendBase = process.env.FRONTEND_URL;
-    const resetUrl = `${frontendBase}/reset-password?token=${token}`;
-
-    // Configurar transporter (misma bandeja transaccional usada para códigos/verificación)
-    const transporter = nodemailer.createTransport({
-      host: process.env.EMAIL_CODES_HOST,
-      port: parseInt(process.env.EMAIL_CODES_PORT || '587', 10),
-      secure: false,
-      auth: {
-        user: process.env.EMAIL_CODES_USER,
-        pass: process.env.EMAIL_CODES_PASS,
-      },
-    });
-
-    const { subject, html, text } = buildResetPasswordEmail({ name: user.name, resetUrl });
-
-    // Enviar correo
-    getLogoAttachment()
-      .then((logoAttachment) => transporter.sendMail({
-        from: process.env.EMAIL_CODES_USER,
-        to: user.email,
-        subject,
-        text,
-        html,
-        attachments: [logoAttachment],
-      }))
-      .catch(err => {
-        console.error('Error enviando correo de reset:', err);
-      });
-
-    res.status(200).json({
-      message: "Se ha enviado un enlace para cambiar la contraseña al correo que se encuentra registrado."
-    });
+    res.status(200).json({ message: FORGOT_PASSWORD_MESSAGE });
   } catch (error) {
     console.error('Error en forgot-password:', error);
     return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Error al procesar la solicitud");
@@ -341,24 +329,21 @@ router.post('/forgot-password', async (req, res) => {
 });
 
 // Ruta para resetear la contraseña con token
-router.post('/reset-password', async (req, res) => {
+router.post('/reset-password', resetPasswordRateLimiter, validateResetPasswordPayload, async (req, res) => {
   const { newPassword, token } = req.body;
-
-  if (!token) {
-    return sendError(res, 400, "RESET_TOKEN_REQUIRED", "Token de reset requerido");
-  }
-
-  if (!newPassword || newPassword.length < 6) {
-    return sendError(res, 400, "INVALID_PASSWORD", "La contraseña debe tener al menos 6 caracteres");
-  }
 
   try {
     const decoded = verifyResetPasswordToken(token);
     const user = await User.findById(decoded.id);
     if (!user) return sendError(res, 404, "USER_NOT_FOUND", "Usuario no encontrado");
 
-    user.password = newPassword;
-    await user.save();
+    // Un solo uso: el cambio solo se aplica si passwordVersion sigue siendo el del link, y
+    // al aplicarse sube, así que este link (y cualquier otro emitido antes) deja de servir.
+    // También cierra todas las sesiones abiertas (ver verifyToken).
+    const updated = await User.resetPasswordIfVersion(user._id, getTokenPasswordVersion(decoded), newPassword);
+    if (!updated) {
+      return sendError(res, 400, "RESET_TOKEN_INVALID_OR_EXPIRED", "Token inválido o expirado");
+    }
 
     res.status(200).json({ message: 'Contraseña cambiada correctamente, ya puede iniciar sesión.' });
   } catch (err) {
@@ -434,7 +419,7 @@ router.put(
       updateData.role = role;
     }
 
-    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true });
+    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { returnDocument: "after" });
 
     if (!updatedUser) {
       return sendError(res, 404, "USER_NOT_FOUND", "Usuario no encontrado");
@@ -469,9 +454,13 @@ router.patch(
     }
 
     user.password = newPassword;
-    await user.save();
+    await user.save(); // incrementa passwordVersion: revoca todas las sesiones abiertas
 
-    return res.status(200).json({ message: "Contraseña actualizada correctamente." });
+    // Se emite un token nuevo para que quien hizo el cambio conserve su sesión; las demás
+    // (otros dispositivos, o un token robado) quedan cerradas.
+    const token = signAccessToken({ id: user._id, role: user.role, passwordVersion: user.passwordVersion });
+
+    return res.status(200).json({ message: "Contraseña actualizada correctamente.", token });
   } catch (error) {
     return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Error al actualizar contraseña");
   }
@@ -552,6 +541,22 @@ router.post(
   }
 });
 
+// Usuario de la sesión actual. El frontend lo consulta al cargar la app para confirmar que
+// la sesión guardada sigue siendo válida (verifyToken responde 401 TOKEN_REVOKED si la
+// contraseña cambió o la cuenta se eliminó) y para refrescar nombre/rol.
+// Debe declararse antes de GET /:id, cuya validación de ObjectId rechazaría "me".
+router.get("/me", verifyToken, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return sendError(res, 401, "TOKEN_REVOKED", "La sesión ya no es válida. Inicia sesión nuevamente.");
+    }
+    res.status(200).json({ user: sanitizeUser(user) });
+  } catch (error) {
+    return sendError(res, 500, "INTERNAL_SERVER_ERROR", "Error al consultar la sesión");
+  }
+});
+
 // Ruta para obtener usuario en especifico
 router.get(
   "/:id",
@@ -608,7 +613,7 @@ router.post("/login", loginRateLimiter, validateLoginPayload, async (req, res) =
     }
 
     // Crear un token JWT
-    const token = signAccessToken({ id: user._id, role: user.role });
+    const token = signAccessToken({ id: user._id, role: user.role, passwordVersion: user.passwordVersion });
 
     // Si todo está bien, autentica el usuario (puedes generar un token JWT aquí si lo deseas)
     const userResponse = {

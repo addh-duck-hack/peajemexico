@@ -4,6 +4,11 @@ export interface UserResponse {
   user:    User;
 }
 
+// Respuesta de GET /users/me (usuario de la sesión actual)
+export interface SessionUserResponse {
+  user: User;
+}
+
 // Respuesta de los endpoints /users/email-preferences/* (página /baja)
 export interface EmailPreferencesResponse {
   message?:     string;

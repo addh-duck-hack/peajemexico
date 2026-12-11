@@ -1,6 +1,6 @@
 import { inject, Injectable, signal, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { EmailPreferencesResponse, User, UserResponse } from '../shared/interfaces/user.interface';
+import { EmailPreferencesResponse, SessionUserResponse, User, UserResponse } from '../shared/interfaces/user.interface';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { environment } from '@environments/environment';
 import { Observable } from 'rxjs';
@@ -40,6 +40,34 @@ export class UserService {
   clearSession(): void {
     this.sessionUser.set(null);
     if (this.isBrowser) localStorage.removeItem(this.env.localStorageName);
+  }
+
+  /**
+   * Confirma con el backend que la sesión guardada sigue siendo válida y refresca los
+   * datos del usuario (nombre, rol). Se llama al arrancar la app (ver app.ts): el JWT solo
+   * se revisa localmente por expiración, así que sin esto una sesión revocada en el backend
+   * (contraseña cambiada, cuenta eliminada) seguiría "abierta" en la UI. Si el backend la
+   * rechaza, sessionExpiredInterceptor la cierra; ante errores de red se conserva.
+   */
+  refreshSession(): void {
+    if (!this.isBrowser) return;
+    const session = this.sessionUser();
+    if (!session || !this.isTokenValid(session.token)) return;
+
+    this.http.get<SessionUserResponse>(`${ this.env.urlbackend }/api/ds/users/me`, {
+      headers: this.authHeaders(session.token)
+    }).subscribe({
+      next: ({ user }) => {
+        // Solo si la sesión no cambió mientras tanto (logout o login con otra cuenta)
+        if (this.sessionUser()?.token === session.token) {
+          this.saveSession({ ...session, user });
+        }
+      },
+      error: () => {
+        // 401 de sesión inválida: ya lo atendió el interceptor. Otros errores (red, 5xx)
+        // no son motivo para cerrar la sesión.
+      }
+    });
   }
 
   isTokenValid(token?: string): boolean {

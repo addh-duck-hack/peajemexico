@@ -43,12 +43,17 @@ const validateJwtEnvConfig = () => {
   readJwtConfig();
 };
 
-const signAccessToken = ({ id, role }) => {
+// Versión de contraseña del usuario al emitir el token (claim `pv`, ver passwordVersion en
+// user.model.js). Los tokens emitidos antes de existir el claim no lo traen: cuentan como 0.
+const toPasswordVersion = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
+const getTokenPasswordVersion = (decoded) => toPasswordVersion(decoded?.pv);
+
+const signAccessToken = ({ id, role, passwordVersion }) => {
   const config = readJwtConfig();
   const subject = String(id);
 
   return jwt.sign(
-    { id: subject, role, tokenType: ACCESS_TOKEN_TYPE },
+    { id: subject, role, pv: toPasswordVersion(passwordVersion), tokenType: ACCESS_TOKEN_TYPE },
     config.secret,
     {
       algorithm: JWT_ALGORITHM,
@@ -77,12 +82,12 @@ const signEmailVerificationToken = ({ id }) => {
   );
 };
 
-const signResetPasswordToken = ({ id }) => {
+const signResetPasswordToken = ({ id, passwordVersion }) => {
   const config = readJwtConfig();
   const subject = String(id);
 
   return jwt.sign(
-    { id: subject, tokenType: RESET_PASSWORD_TOKEN_TYPE },
+    { id: subject, pv: toPasswordVersion(passwordVersion), tokenType: RESET_PASSWORD_TOKEN_TYPE },
     config.secret,
     {
       algorithm: JWT_ALGORITHM,
@@ -189,4 +194,5 @@ module.exports = {
   verifyResetPasswordToken,
   verifyEmailPreferencesToken,
   validateJwtEnvConfig,
+  getTokenPasswordVersion,
 };

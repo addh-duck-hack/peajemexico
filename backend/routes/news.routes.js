@@ -88,7 +88,7 @@ router.put(
         if (existing) return sendError(res, 409, "SLUG_ALREADY_EXISTS", "Ya existe una noticia con ese slug");
       }
       const article = await NewsArticle.findByIdAndUpdate(req.params.id, req.body, {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       });
       if (!article) return sendError(res, 404, "NEWS_NOT_FOUND", "Noticia no encontrada");

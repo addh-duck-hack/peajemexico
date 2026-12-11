@@ -65,6 +65,10 @@ export default class Login {
     if (this.route.snapshot.queryParamMap.get('form') === 'register') {
       this.changeForm('register');
     }
+    // /login?sesion=expirada: el backend rechazó la sesión (ver sessionExpiredInterceptor)
+    if (this.route.snapshot.queryParamMap.get('sesion') === 'expirada') {
+      this.descriptionErrors.set(['Tu sesión se cerró (por ejemplo, porque cambiaste tu contraseña). Inicia sesión de nuevo.']);
+    }
   }
 
   changeForm(type: string) {

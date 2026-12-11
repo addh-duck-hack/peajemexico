@@ -90,7 +90,7 @@ router.put(
         if (existing) return sendError(res, 409, "SLUG_ALREADY_EXISTS", "Ya existe una guía con ese slug");
       }
       const guide = await Guide.findByIdAndUpdate(req.params.id, req.body, {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       });
       if (!guide) return sendError(res, 404, "GUIDE_NOT_FOUND", "Guía no encontrada");

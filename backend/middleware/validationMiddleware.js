@@ -56,6 +56,67 @@ const validateLoginPayload = (req, res, next) => {
   return next();
 };
 
+// Valores escalares que se reenvían al INEGI: acepta texto o número (los id_dest llegan de
+// la respuesta del propio INEGI) y los normaliza a texto. Cualquier otro tipo (objeto,
+// arreglo, booleano) se rechaza: antes un `origin` numérico u objeto hacía `.trim()` sobre
+// algo que no era string y tumbaba el proceso con una promesa rechazada sin manejar.
+const asInegiParam = (value) => {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return asTrimmedString(value);
+};
+const INEGI_PARAM_MAX_LENGTH = 100;
+
+const validateRouteCostPayload = (req, res, next) => {
+  const origin = asInegiParam(req.body?.origin);
+  const destination = asInegiParam(req.body?.destination);
+  const vehicleType = asInegiParam(req.body?.vehicleType);
+  const rawOver = req.body?.over;
+  const over = asInegiParam(rawOver);
+
+  if (!origin || origin.length > INEGI_PARAM_MAX_LENGTH) {
+    return badRequest(res, "MISSING_PARAMETER_TEXT", "No se capturo origen válido");
+  }
+  if (!destination || destination.length > INEGI_PARAM_MAX_LENGTH) {
+    return badRequest(res, "MISSING_PARAMETER_TEXT", "No se capturo destino válido");
+  }
+  if (!vehicleType || vehicleType.length > INEGI_PARAM_MAX_LENGTH) {
+    return badRequest(res, "MISSING_PARAMETER_TEXT", "No se capturo tipo de vehículo válido");
+  }
+  // `over` es opcional, pero si viene debe ser un escalar válido
+  if (rawOver !== undefined && rawOver !== null && rawOver !== "" && (!over || over.length > INEGI_PARAM_MAX_LENGTH)) {
+    return badRequest(res, "INVALID_PARAMETER", "Ejes excedentes no válidos");
+  }
+
+  req.body.origin = origin;
+  req.body.destination = destination;
+  req.body.vehicleType = vehicleType;
+  req.body.over = over;
+  return next();
+};
+
+// Solo valida el tipo: el formato no se revela para no dar pistas sobre qué correos existen.
+const validateForgotPasswordPayload = (req, res, next) => {
+  const email = asTrimmedString(req.body?.email).toLowerCase();
+  if (!email) return badRequest(res, "MISSING_FIELDS", "Email es requerido");
+  if (!validateEmail(email)) return badRequest(res, "VALIDATION_ERROR", "El correo electrónico no es válido.");
+  req.body.email = email;
+  return next();
+};
+
+const validateResetPasswordPayload = (req, res, next) => {
+  const token = asTrimmedString(req.body?.token);
+  const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+
+  if (!token) return badRequest(res, "RESET_TOKEN_REQUIRED", "Token de reset requerido");
+  if (newPassword.length < 6) {
+    return badRequest(res, "INVALID_PASSWORD", "La contraseña debe tener al menos 6 caracteres");
+  }
+
+  req.body.token = token;
+  req.body.newPassword = newPassword;
+  return next();
+};
+
 const validateUpdateUserPayload = (req, res, next) => {
   const { name, email, role } = req.body || {};
 
@@ -520,6 +581,9 @@ module.exports = {
   validateUpdateUserPayload,
   validatePasswordChangePayload,
   validateContactEmailPayload,
+  validateRouteCostPayload,
+  validateForgotPasswordPayload,
+  validateResetPasswordPayload,
   validateStoreConfigPayload,
   validateCreateGuidePayload,
   validateUpdateGuidePayload,
