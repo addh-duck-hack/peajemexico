@@ -29,8 +29,11 @@ export default class Home {
   constructor() {
     this.seo.update({
       path: '',
-      title: 'PeajesMX — Calculadora de costos de casetas en México',
-      description: 'Calcula gratis el costo de las casetas de tu ruta en México con uno o varios destinos, ajustado a tu tipo de vehículo. Sin necesidad de crear una cuenta.'
+      // Título y descripción son lo que Google muestra en el resultado de búsqueda: el título
+      // va primero con las palabras clave ("calculadora de casetas", "peajes") y se mantiene
+      // por debajo de ~60 caracteres; la descripción, por debajo de ~155.
+      title: 'Calculadora de casetas y peajes en México | PeajesMX',
+      description: 'Calcula gratis cuánto pagarás de casetas en tu viaje por carretera en México. Rutas con varios destinos, desglose por caseta y ajuste por tipo de vehículo.'
     });
     // Datos de identificación (RFC, domicilio, contacto) tomados de /legales, la
     // fuente formal de estos datos (ver legal.html, sección "Identificación de la Empresa").

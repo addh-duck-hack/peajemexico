@@ -83,8 +83,9 @@ export default class PriceCalculator {
   constructor() {
     this.seo.update({
       path: 'calcular-mi-ruta',
-      title: 'Calcula el costo de tu ruta | PeajesMX',
-      description: 'Calcula el costo de las casetas para tu ruta en México, con uno o varios destinos y ajustado a tu tipo de vehículo.'
+      // Ver home.ts: título < ~60 caracteres con las palabras clave al inicio, descripción < ~155.
+      title: 'Calcular casetas de tu ruta: costo de peajes | PeajesMX',
+      description: 'Calcula cuánto cuestan las casetas de tu ruta por las autopistas de México: origen, uno o varios destinos y tu vehículo. Total y desglose por caseta.'
     });
 
     this.seo.setJsonLd('breadcrumb', {
@@ -105,6 +106,7 @@ export default class PriceCalculator {
       operatingSystem: 'Any (navegador web)',
       browserRequirements: 'Requiere JavaScript',
       inLanguage: 'es-MX',
+      isAccessibleForFree: true,
       description: 'Calcula el costo de las casetas para una ruta en México con uno o varios destinos, ajustado a tipo de vehículo y ejes excedentes, usando datos del INEGI.',
       offers: {
         '@type': 'Offer',
