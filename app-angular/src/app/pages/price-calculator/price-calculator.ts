@@ -93,7 +93,7 @@ export default class PriceCalculator {
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://peajesmx.com/' },
-        { '@type': 'ListItem', position: 2, name: 'Calcular mi ruta', item: 'https://peajesmx.com/calcular-mi-ruta/' },
+        { '@type': 'ListItem', position: 2, name: 'Calcular mi ruta', item: 'https://peajesmx.com/calcular-mi-ruta' },
       ],
     });
 
@@ -101,7 +101,7 @@ export default class PriceCalculator {
       '@context': 'https://schema.org',
       '@type': 'WebApplication',
       name: 'Calculadora de casetas PeajesMX',
-      url: 'https://peajesmx.com/calcular-mi-ruta/',
+      url: 'https://peajesmx.com/calcular-mi-ruta',
       applicationCategory: 'TravelApplication',
       operatingSystem: 'Any (navegador web)',
       browserRequirements: 'Requiere JavaScript',

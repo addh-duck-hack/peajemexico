@@ -53,16 +53,16 @@ async function buildSitemap(): Promise<string> {
 
   const entries = [
     urlEntry(`${SITE_URL}/`, today, 'weekly', '1.0'),
-    urlEntry(`${SITE_URL}/calcular-mi-ruta/`, today, 'weekly', '0.9'),
-    urlEntry(`${SITE_URL}/guias/`, today, 'weekly', '0.7'),
-    ...guides.map((g) => urlEntry(`${SITE_URL}/guias/${g.slug}/`, g.updatedDate ?? g.publishedDate, 'monthly', '0.6')),
-    urlEntry(`${SITE_URL}/noticias/`, today, 'weekly', '0.7'),
-    ...news.map((n) => urlEntry(`${SITE_URL}/noticias/${n.slug}/`, n.updatedDate ?? n.publishedDate, 'monthly', '0.6')),
-    urlEntry(`${SITE_URL}/servicios/`, today, 'monthly', '0.6'),
-    urlEntry(`${SITE_URL}/sobre-nosotros/`, today, 'monthly', '0.5'),
-    urlEntry(`${SITE_URL}/contacto/`, today, 'monthly', '0.5'),
-    urlEntry(`${SITE_URL}/legales/`, today, 'yearly', '0.2'),
-    urlEntry(`${SITE_URL}/privacidad/`, today, 'yearly', '0.2'),
+    urlEntry(`${SITE_URL}/calcular-mi-ruta`, today, 'weekly', '0.9'),
+    urlEntry(`${SITE_URL}/guias`, today, 'weekly', '0.7'),
+    ...guides.map((g) => urlEntry(`${SITE_URL}/guias/${g.slug}`, g.updatedDate ?? g.publishedDate, 'monthly', '0.6')),
+    urlEntry(`${SITE_URL}/noticias`, today, 'weekly', '0.7'),
+    ...news.map((n) => urlEntry(`${SITE_URL}/noticias/${n.slug}`, n.updatedDate ?? n.publishedDate, 'monthly', '0.6')),
+    urlEntry(`${SITE_URL}/servicios`, today, 'monthly', '0.6'),
+    urlEntry(`${SITE_URL}/sobre-nosotros`, today, 'monthly', '0.5'),
+    urlEntry(`${SITE_URL}/contacto`, today, 'monthly', '0.5'),
+    urlEntry(`${SITE_URL}/legales`, today, 'yearly', '0.2'),
+    urlEntry(`${SITE_URL}/privacidad`, today, 'yearly', '0.2'),
   ];
 
   return (

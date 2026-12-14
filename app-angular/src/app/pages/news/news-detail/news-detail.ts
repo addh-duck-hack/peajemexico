@@ -93,7 +93,7 @@ export default class NewsDetail {
           name: 'PeajesMX',
           logo: { '@type': 'ImageObject', url: 'https://peajesmx.com/logo/logo-color.png', width: 935, height: 874 }
         },
-        mainEntityOfPage: { '@type': 'WebPage', '@id': `https://peajesmx.com/noticias/${item.slug}/` },
+        mainEntityOfPage: { '@type': 'WebPage', '@id': `https://peajesmx.com/noticias/${item.slug}` },
       });
 
       this.seo.setJsonLd('breadcrumb', {
@@ -101,8 +101,8 @@ export default class NewsDetail {
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://peajesmx.com/' },
-          { '@type': 'ListItem', position: 2, name: 'Noticias', item: 'https://peajesmx.com/noticias/' },
-          { '@type': 'ListItem', position: 3, name: item.title, item: `https://peajesmx.com/noticias/${item.slug}/` },
+          { '@type': 'ListItem', position: 2, name: 'Noticias', item: 'https://peajesmx.com/noticias' },
+          { '@type': 'ListItem', position: 3, name: item.title, item: `https://peajesmx.com/noticias/${item.slug}` },
         ],
       });
     });

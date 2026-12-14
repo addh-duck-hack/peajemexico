@@ -47,7 +47,7 @@ export default class Services {
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://peajesmx.com/' },
-        { '@type': 'ListItem', position: 2, name: 'Servicios', item: 'https://peajesmx.com/servicios/' },
+        { '@type': 'ListItem', position: 2, name: 'Servicios', item: 'https://peajesmx.com/servicios' },
       ],
     });
 

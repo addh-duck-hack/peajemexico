@@ -25,14 +25,14 @@ export default class AboutUs {
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://peajesmx.com/' },
-        { '@type': 'ListItem', position: 2, name: 'Sobre nosotros', item: 'https://peajesmx.com/sobre-nosotros/' },
+        { '@type': 'ListItem', position: 2, name: 'Sobre nosotros', item: 'https://peajesmx.com/sobre-nosotros' },
       ],
     });
 
     this.seo.setJsonLd('aboutpage', {
       '@context': 'https://schema.org',
       '@type': 'AboutPage',
-      url: 'https://peajesmx.com/sobre-nosotros/',
+      url: 'https://peajesmx.com/sobre-nosotros',
       mainEntity: { '@type': 'Organization', name: 'PeajesMX', url: 'https://peajesmx.com/' },
     });
   }

@@ -92,7 +92,7 @@ export default class GuideDetail {
           name: 'PeajesMX',
           logo: { '@type': 'ImageObject', url: 'https://peajesmx.com/logo/logo-color.png', width: 935, height: 874 }
         },
-        mainEntityOfPage: { '@type': 'WebPage', '@id': `https://peajesmx.com/guias/${article.slug}/` },
+        mainEntityOfPage: { '@type': 'WebPage', '@id': `https://peajesmx.com/guias/${article.slug}` },
       });
 
       this.seo.setJsonLd('breadcrumb', {
@@ -100,8 +100,8 @@ export default class GuideDetail {
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://peajesmx.com/' },
-          { '@type': 'ListItem', position: 2, name: 'Guías', item: 'https://peajesmx.com/guias/' },
-          { '@type': 'ListItem', position: 3, name: article.title, item: `https://peajesmx.com/guias/${article.slug}/` },
+          { '@type': 'ListItem', position: 2, name: 'Guías', item: 'https://peajesmx.com/guias' },
+          { '@type': 'ListItem', position: 3, name: article.title, item: `https://peajesmx.com/guias/${article.slug}` },
         ],
       });
     });

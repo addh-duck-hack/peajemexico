@@ -25,7 +25,7 @@ export default class Legal {
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://peajesmx.com/' },
-        { '@type': 'ListItem', position: 2, name: 'Legales', item: 'https://peajesmx.com/legales/' },
+        { '@type': 'ListItem', position: 2, name: 'Legales', item: 'https://peajesmx.com/legales' },
       ],
     });
   }

@@ -26,10 +26,11 @@ export class SeoService {
   private doc = inject(DOCUMENT);
 
   update(data: SeoData): void {
-    // nginx sirve cada ruta prerenderizada como directorio (ej. servicios/index.html)
-    // y redirige "/servicios" -> "/servicios/". La URL canónica debe coincidir con esa
-    // URL final (con "/", inclusive el home) para que no dependa de seguir una redirección.
-    const url = `${SITE_URL}/${data.path ? data.path + '/' : ''}`;
+    // URLs sin "/" final (salvo el home, que siempre es "/"), igual que los enlaces que genera
+    // el router de Angular: nginx sirve /servicios directo desde servicios/index.html y
+    // redirige "/servicios/" -> "/servicios" (ver nginx.conf). La canónica, el sitemap
+    // (src/server.ts) y el JSON-LD deben usar esa misma forma para no apuntar a una redirección.
+    const url = data.path ? `${SITE_URL}/${data.path}` : `${SITE_URL}/`;
     const image = data.image ?? DEFAULT_IMAGE;
 
     this.titleService.setTitle(data.title);

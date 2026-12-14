@@ -28,14 +28,14 @@ export default class ContactUs {
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://peajesmx.com/' },
-        { '@type': 'ListItem', position: 2, name: 'Contacto', item: 'https://peajesmx.com/contacto/' },
+        { '@type': 'ListItem', position: 2, name: 'Contacto', item: 'https://peajesmx.com/contacto' },
       ],
     });
 
     this.seo.setJsonLd('contactpage', {
       '@context': 'https://schema.org',
       '@type': 'ContactPage',
-      url: 'https://peajesmx.com/contacto/',
+      url: 'https://peajesmx.com/contacto',
       mainEntity: {
         '@type': 'Organization',
         name: 'PeajesMX',

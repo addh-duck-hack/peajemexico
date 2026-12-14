@@ -25,7 +25,7 @@ export default class PrivacyPolicy {
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Inicio', item: 'https://peajesmx.com/' },
-        { '@type': 'ListItem', position: 2, name: 'Privacidad', item: 'https://peajesmx.com/privacidad/' },
+        { '@type': 'ListItem', position: 2, name: 'Privacidad', item: 'https://peajesmx.com/privacidad' },
       ],
     });
   }
